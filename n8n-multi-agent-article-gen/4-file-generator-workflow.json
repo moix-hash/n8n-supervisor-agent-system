@@ -1,0 +1,192 @@
+{
+  "name": "File Generator Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "article" },
+            { "name": "title" },
+            { "name": "format" }
+          ]
+        }
+      },
+      "id": "exec-trigger-3",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-400, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize format and build a safe doc title\nconst format = (($json.format || 'docx') + '').toLowerCase().includes('pdf') ? 'pdf' : 'docx';\nconst title = ($json.title || 'Generated Article').toString().slice(0, 80);\nreturn [{ json: { article: $json.article, title, format } }];"
+      },
+      "id": "normalize-1",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "title": "={{ $json.title }}"
+      },
+      "id": "gdocs-create-1",
+      "name": "Create Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.documentId }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Normalize Input').item.json.article }}",
+              "insertLocation": "end"
+            }
+          ]
+        }
+      },
+      "id": "gdocs-update-1",
+      "name": "Insert Article Text",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_GOOGLE_DOCS_CREDENTIAL_ID",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": "={{ $('Create Google Doc').item.json.documentId }}",
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "={{ $('Normalize Input').item.json.format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }}"
+            }
+          }
+        }
+      },
+      "id": "gdrive-download-1",
+      "name": "Export as PDF or DOCX",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [400, 300],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Normalize Input').item.json.title }}.{{ $('Normalize Input').item.json.format }}",
+        "driveId": { "__rl": true, "mode": "list", "value": "My Drive" },
+        "folderId": { "__rl": true, "mode": "list", "value": "root" },
+        "options": {}
+      },
+      "id": "gdrive-upload-1",
+      "name": "Upload Final File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [600, 300],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "share",
+        "fileId": "={{ $json.id }}",
+        "permissionsUi": {
+          "permissionsValues": {
+            "role": "reader",
+            "type": "anyone"
+          }
+        }
+      },
+      "id": "gdrive-share-1",
+      "name": "Make Link Shareable",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [800, 300],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "downloadLink",
+              "type": "string",
+              "value": "={{ $('Upload Final File').item.json.webViewLink }}"
+            },
+            {
+              "name": "fileName",
+              "type": "string",
+              "value": "={{ $('Upload Final File').item.json.name }}"
+            },
+            {
+              "name": "format",
+              "type": "string",
+              "value": "={{ $('Normalize Input').item.json.format }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-output-3",
+      "name": "Shape Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[ { "node": "Normalize Input", "type": "main", "index": 0 } ]]
+    },
+    "Normalize Input": {
+      "main": [[ { "node": "Create Google Doc", "type": "main", "index": 0 } ]]
+    },
+    "Create Google Doc": {
+      "main": [[ { "node": "Insert Article Text", "type": "main", "index": 0 } ]]
+    },
+    "Insert Article Text": {
+      "main": [[ { "node": "Export as PDF or DOCX", "type": "main", "index": 0 } ]]
+    },
+    "Export as PDF or DOCX": {
+      "main": [[ { "node": "Upload Final File", "type": "main", "index": 0 } ]]
+    },
+    "Upload Final File": {
+      "main": [[ { "node": "Make Link Shareable", "type": "main", "index": 0 } ]]
+    },
+    "Make Link Shareable": {
+      "main": [[ { "node": "Shape Output", "type": "main", "index": 0 } ]]
+    }
+  }
+}

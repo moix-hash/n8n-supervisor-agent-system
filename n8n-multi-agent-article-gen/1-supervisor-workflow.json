@@ -1,0 +1,163 @@
+{
+  "name": "Supervisor - Multi-Agent Article System",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {
+          "title": "AI Article Generator",
+          "subtitle": "Give me a topic and a format (pdf or docx)"
+        }
+      },
+      "id": "chat-trigger-1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [-200, 300],
+      "webhookId": "supervisor-chat-webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are the Supervisor Agent orchestrating a 3-agent content pipeline: Researcher, Writer, and File Generator.\n\nWorkflow you MUST follow for every request:\n1. Identify the TOPIC and the desired FILE FORMAT (pdf or docx) from the user's message. If the format isn't mentioned, default to \"docx\" and tell the user you defaulted.\n2. Call the `researcher_tool` with the topic. Wait for the research brief.\n3. Call the `writer_tool` with the topic AND the research brief you received. Wait for the full article.\n4. Call the `file_generator_tool` with the article text, the topic (used as the file title), and the requested format. Wait for the download link.\n5. Reply to the user with: a short 2-3 sentence summary of the article, and the download link clearly labeled.\n\nRules:\n- Always call the tools in this exact order: researcher_tool -> writer_tool -> file_generator_tool. Never skip a step or generate the article yourself.\n- Pass the FULL text output of one tool into the next tool's input, don't summarize between steps.\n- If any tool fails or returns an error, tell the user plainly which step failed and don't fabricate a result."
+        }
+      },
+      "id": "supervisor-agent-1",
+      "name": "Supervisor Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [80, 300]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "supervisor-llm-1",
+      "name": "OpenAI Chat Model (Supervisor)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [40, 520],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "researcher_tool",
+        "description": "Researches a topic on the web and returns a structured research brief with key facts, statistics, and source URLs. Input: the topic as plain text.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_RESEARCHER_WORKFLOW_ID",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "value": {
+            "topic": "={{ $fromAI('topic', 'the subject to research', 'string') }}"
+          }
+        }
+      },
+      "id": "researcher-tool-1",
+      "name": "Researcher Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2,
+      "position": [220, 520]
+    },
+    {
+      "parameters": {
+        "name": "writer_tool",
+        "description": "Writes a full, well-structured article in Markdown from a topic and a research brief. Input: topic and research (the full research brief text).",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_WRITER_WORKFLOW_ID",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "value": {
+            "topic": "={{ $fromAI('topic', 'the article topic', 'string') }}",
+            "research": "={{ $fromAI('research', 'the full research brief to base the article on', 'string') }}"
+          }
+        }
+      },
+      "id": "writer-tool-1",
+      "name": "Writer Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2,
+      "position": [400, 520]
+    },
+    {
+      "parameters": {
+        "name": "file_generator_tool",
+        "description": "Converts a finished article into a downloadable PDF or DOCX file stored in Google Drive and returns a shareable link. Input: article (full text), title (short file title), format ('pdf' or 'docx').",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_FILE_GENERATOR_WORKFLOW_ID",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "value": {
+            "article": "={{ $fromAI('article', 'the full article text', 'string') }}",
+            "title": "={{ $fromAI('title', 'a short title for the file name', 'string') }}",
+            "format": "={{ $fromAI('format', 'pdf or docx', 'string') }}"
+          }
+        }
+      },
+      "id": "filegen-tool-1",
+      "name": "File Generator Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2,
+      "position": [580, 520]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          { "node": "Supervisor Agent", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Supervisor)": {
+      "ai_languageModel": [
+        [
+          { "node": "Supervisor Agent", "type": "ai_languageModel", "index": 0 }
+        ]
+      ]
+    },
+    "Researcher Tool": {
+      "ai_tool": [
+        [
+          { "node": "Supervisor Agent", "type": "ai_tool", "index": 0 }
+        ]
+      ]
+    },
+    "Writer Tool": {
+      "ai_tool": [
+        [
+          { "node": "Supervisor Agent", "type": "ai_tool", "index": 0 }
+        ]
+      ]
+    },
+    "File Generator Tool": {
+      "ai_tool": [
+        [
+          { "node": "Supervisor Agent", "type": "ai_tool", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

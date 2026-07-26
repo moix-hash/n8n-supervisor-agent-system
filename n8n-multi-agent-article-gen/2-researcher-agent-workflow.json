@@ -1,0 +1,121 @@
+{
+  "name": "Researcher Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "topic" }
+          ]
+        }
+      },
+      "id": "exec-trigger-1",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-200, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Research this topic thoroughly: {{ $json.topic }}",
+        "options": {
+          "systemMessage": "You are a Research Agent. Use the search tool to find current, accurate, well-sourced information on the given topic.\n\nProduce a structured research brief with:\n- 5-8 key facts or findings (each with a one-line source note, e.g. domain name)\n- 2-3 relevant statistics if available\n- Any notable recent developments (last 12 months)\n- A short list of the source URLs you used\n\nBe factual and concise. Do not write the article itself, only the research brief. If search results are thin, say so honestly rather than inventing facts."
+        }
+      },
+      "id": "researcher-agent-1",
+      "name": "Researcher Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [80, 300]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "researcher-llm-1",
+      "name": "OpenAI Chat Model (Researcher)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [40, 520],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "serpapi-tool-1",
+      "name": "SerpApi Search",
+      "type": "@n8n/n8n-nodes-langchain.toolSerpApi",
+      "typeVersion": 1,
+      "position": [220, 520],
+      "credentials": {
+        "serpApi": {
+          "id": "REPLACE_WITH_YOUR_SERPAPI_CREDENTIAL_ID",
+          "name": "SerpApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "research",
+              "type": "string",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-output-1",
+      "name": "Shape Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          { "node": "Researcher Agent", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Researcher Agent": {
+      "main": [
+        [
+          { "node": "Shape Output", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Researcher)": {
+      "ai_languageModel": [
+        [
+          { "node": "Researcher Agent", "type": "ai_languageModel", "index": 0 }
+        ]
+      ]
+    },
+    "SerpApi Search": {
+      "ai_tool": [
+        [
+          { "node": "Researcher Agent", "type": "ai_tool", "index": 0 }
+        ]
+      ]
+    }
+  }
+}

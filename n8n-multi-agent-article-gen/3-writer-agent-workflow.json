@@ -1,0 +1,99 @@
+{
+  "name": "Writer Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "topic" },
+            { "name": "research" }
+          ]
+        }
+      },
+      "id": "exec-trigger-2",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-200, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Topic: {{ $json.topic }}\n\nResearch brief to base the article on:\n{{ $json.research }}",
+        "options": {
+          "systemMessage": "You are a professional Writer Agent. Using ONLY the research brief provided (don't invent facts beyond it), write a complete, publication-ready article.\n\nRequirements:\n- Output in clean Markdown\n- Start with a single H1 title line\n- 800-1200 words\n- Clear intro, 3-5 H2 subheadings covering the key points from the research, and a short conclusion\n- Engaging but factual tone, no fluff or filler\n- Naturally weave in the statistics and recent developments from the research brief\n- Do not include a sources/references list unless the research brief explicitly asks for one\n\nOutput only the article markdown, nothing else."
+        }
+      },
+      "id": "writer-agent-1",
+      "name": "Writer Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [80, 300]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list"
+        },
+        "options": {
+          "temperature": 0.6
+        }
+      },
+      "id": "writer-llm-1",
+      "name": "OpenAI Chat Model (Writer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [40, 520],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "article",
+              "type": "string",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-output-2",
+      "name": "Shape Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          { "node": "Writer Agent", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Writer Agent": {
+      "main": [
+        [
+          { "node": "Shape Output", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (Writer)": {
+      "ai_languageModel": [
+        [
+          { "node": "Writer Agent", "type": "ai_languageModel", "index": 0 }
+        ]
+      ]
+    }
+  }
+}
